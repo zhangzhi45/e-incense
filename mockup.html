@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电子香 · 分层写实还原</title>
+  <style>
+    :root {
+      --scene-w: 968;
+      --scene-h: 1470;
+      --fire-y: 40%;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: #131313;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+
+    .scene {
+      position: relative;
+      height: 100vh;
+      width: min(calc(100vh * (var(--scene-w) / var(--scene-h))), 100vw);
+      max-width: 100vw;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,.5);
+      background: #8c6f4d;
+      isolation: isolate;
+    }
+
+    /* 顶部 UI */
+    .topbar {
+      position: absolute;
+      top: 22px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 50;
+    }
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.28);
+      background: rgba(10,10,10,.36);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    .mode-switch {
+      position: absolute;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(10,10,10,.36);
+      border: 1px solid rgba(255,255,255,.15);
+      z-index: 50;
+    }
+    .mode-item {
+      border: 0;
+      background: transparent;
+      color: rgba(255,255,255,.75);
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .mode-item.active {
+      background: rgba(255,255,255,.2);
+      color: #fff;
+      font-weight: 600;
+    }
+    .mode-switch.disabled { opacity: .5; pointer-events: none; }
+
+    /* 切图分层 */
+    .layer {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      pointer-events: none;
+      user-select: none;
+    }
+    .layer-bg {
+      top: 0;
+      height: 74%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    .smoke-mask-unlit {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 40%;
+      background: linear-gradient(180deg,#9a7f5e 0%, #9c8160 55%, rgba(156,129,96,0) 100%);
+      z-index: 2;
+      transition: opacity .8s;
+    }
+    .smoke-mask-unlit.hidden { opacity: 0; }
+
+    .layer-table {
+      bottom: 0;
+      height: 30%;
+      object-fit: cover;
+      z-index: 6;
+      filter: contrast(1.04) saturate(1.02);
+    }
+
+    .layer-censer-wrap {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56%;
+      transform: translate(-50%, -2%);
+      z-index: 12;
+      pointer-events: none;
+    }
+    .layer-censer {
+      width: 100%;
+      display: block;
+      filter: contrast(1.08) saturate(1.08);
+    }
+
+    .layer-pattern {
+      position: absolute;
+      left: 50%;
+      top: 67%;
+      width: 12.5%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      mix-blend-mode: multiply;
+      opacity: .9;
+    }
+
+    /* 狮头纹样：覆盖在纹样中心 */
+    .lion-emblem {
+      position: absolute;
+      left: 50%;
+      top: 67%;
+      width: 8.2%;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      z-index: 16;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 28%, #d7b482 0 8%, transparent 9%),
+        radial-gradient(circle at 70% 28%, #d7b482 0 8%, transparent 9%),
+        radial-gradient(circle at 50% 58%, #b8894f 0 8%, transparent 9%),
+        conic-gradient(from 185deg, #6f4a2a, #bf955f, #6a4629, #c39a61, #6f4a2a);
+      box-shadow: inset 0 0 0 2px rgba(35,22,12,.68), 0 2px 8px rgba(0,0,0,.45);
+      filter: contrast(1.15) saturate(1.15);
+    }
+    .lion-emblem::before,
+    .lion-emblem::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #d7b482;
+      opacity: .95;
+    }
+    .lion-emblem::before { top: 37%; width: 52%; height: 8%; border-radius: 8px; }
+    .lion-emblem::after { top: 58%; width: 42%; height: 10%; border-radius: 0 0 12px 12px; }
+
+    /* 香与点燃交互 */
+    .incense-zone {
+      position: absolute;
+      left: 50%;
+      top: 29.8%;
+      width: 22%;
+      height: 36%;
+      transform: translateX(-50%);
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .stick {
+      position: absolute;
+      bottom: 0;
+      width: 8px;
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(90deg,#2b1b0f,#8a6239 52%,#2a1a0f);
+      box-shadow: 0 0 3px rgba(0,0,0,.35);
+      transform-origin: center bottom;
+      transition: height 10s linear;
+    }
+    .stick.one { left: 50%; transform: translateX(-50%); height: 100%; }
+    .stick.left { left: 27%; height: 100%; }
+    .stick.mid { left: 50%; transform: translateX(-50%); height: 100%; }
+    .stick.right { left: 73%; transform: translateX(-100%); height: 100%; }
+
+    .stick.burn-end { height: 16%; }
+
+    .fire-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle,#fff 8%, #ffd65c 28%, #ff6e2d 70%, rgba(255,60,0,.15) 100%);
+      box-shadow: 0 0 8px rgba(255,107,43,.95), 0 0 24px rgba(255,140,0,.85);
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      transition: opacity .25s;
+      animation: pulse 1.2s ease-in-out infinite alternate;
+    }
+    .fire-dot.show { opacity: 1; }
+
+    @keyframes pulse {
+      from { transform: translate(-50%, -50%) scale(.92); }
+      to { transform: translate(-50%, -50%) scale(1.12); }
+    }
+
+    .smoke-overlay {
+      position: absolute;
+      left: 50%;
+      top: 4%;
+      width: 20%;
+      transform: translateX(-50%);
+      z-index: 20;
+      opacity: 0;
+      transition: opacity .8s;
+      mix-blend-mode: screen;
+      filter: grayscale(.1) contrast(1.08);
+    }
+    .smoke-overlay.show { opacity: .92; }
+
+    .particle {
+      position: absolute;
+      bottom: 56%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,245,245,.55), rgba(255,255,255,0));
+      filter: blur(8px);
+      opacity: 0;
+      z-index: 22;
+      pointer-events: none;
+    }
+    .particle.active { animation: puff 5.8s infinite cubic-bezier(.3,.02,.38,.98); }
+    .particle.p2 { animation-delay: 1.4s; left: 48%; }
+    .particle.p3 { animation-delay: 2.8s; left: 52%; }
+
+    @keyframes puff {
+      0% { transform: translate(-50%, 0) scale(.65); opacity: 0; }
+      20% { opacity: .65; }
+      60% { transform: translate(-70%, -190px) scale(2.2); opacity: .28; }
+      100% { transform: translate(-40%, -360px) scale(3.6); opacity: 0; }
+    }
+
+    /* 水印遮挡补丁 */
+    .watermark-cover {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 30%;
+      height: 8%;
+      background: linear-gradient(180deg, rgba(76,52,33,.1), rgba(70,46,28,.85));
+      filter: blur(2px);
+      z-index: 14;
+    }
+
+    /* 记录页 */
+    .record {
+      position: absolute;
+      inset: 0;
+      z-index: 90;
+      transform: translateX(100%);
+      transition: transform .28s ease;
+      background: #1d1712;
+      color: #f2e3c9;
+      padding: 40px 18px 20px;
+    }
+    .record.show { transform: translateX(0); }
+    .record-head { display: flex; align-items: center; margin-bottom: 26px; }
+    .record-back { font-size: 28px; cursor: pointer; width: 34px; }
+    .record-title { flex: 1; text-align: center; margin-right: 34px; font-weight: 600; }
+    .card {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      padding: 28px 0;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .num { font-size: 48px; color: #ffd980; font-weight: 700; }
+    .desc { font-size: 14px; opacity: .82; }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      padding: 10px 20px;
+      border-radius: 10px;
+      background: rgba(0,0,0,.7);
+      color: #fff;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="scene" id="scene">
+      <img class="layer layer-bg" src="./layers/bg-wall.jpg" alt="背景层" />
+      <div class="smoke-mask-unlit" id="smokeMask"></div>
+
+      <img class="smoke-overlay" id="smokeLayer" src="./layers/smoke.png" alt="烟雾切图层" />
+
+      <div class="incense-zone" id="incenseZone"></div>
+      <div class="fire-dot" id="fireDot"></div>
+      <div class="particle" id="p1"></div>
+      <div class="particle p2" id="p2"></div>
+      <div class="particle p3" id="p3"></div>
+
+      <div class="layer-censer-wrap">
+        <img class="layer-censer" src="./layers/censer.png" alt="香炉主体层" />
+      </div>
+      <img class="layer-pattern" src="./layers/pattern.png" alt="纹样层" />
+      <div class="lion-emblem" title="狮头纹样"></div>
+
+      <img class="layer layer-table" src="./layers/table.jpg" alt="木桌层" />
+      <div class="watermark-cover"></div>
+
+      <div class="topbar">
+        <button class="icon-btn" id="soundBtn" aria-label="声音">🔇</button>
+        <button class="icon-btn" id="recordBtn" aria-label="记录">📋</button>
+      </div>
+
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-item active" data-count="1">1根香</button>
+        <button class="mode-item" data-count="3">3根香</button>
+      </div>
+
+      <div class="toast" id="toast">烧香完成</div>
+
+      <section class="record" id="recordPanel">
+        <div class="record-head">
+          <div class="record-back" id="recordBack">‹</div>
+          <div class="record-title">我的记录</div>
+        </div>
+        <div class="card"><div class="num" id="dayNum">0</div><div class="desc">烧香天数(天)</div></div>
+        <div class="card"><div class="num" id="totalNum">0</div><div class="desc">总烧香次数(次)</div></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const scene = document.getElementById('scene');
+    const incenseZone = document.getElementById('incenseZone');
+    const modeSwitch = document.getElementById('modeSwitch');
+    const fireDot = document.getElementById('fireDot');
+    const smokeLayer = document.getElementById('smokeLayer');
+    const smokeMask = document.getElementById('smokeMask');
+    const toast = document.getElementById('toast');
+    const p1 = document.getElementById('p1');
+    const p2 = document.getElementById('p2');
+    const p3 = document.getElementById('p3');
+
+    const soundBtn = document.getElementById('soundBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const recordBack = document.getElementById('recordBack');
+    const recordPanel = document.getElementById('recordPanel');
+    const dayNum = document.getElementById('dayNum');
+    const totalNum = document.getElementById('totalNum');
+
+    let mode = 1;
+    let burning = false;
+    let soundOn = false;
+    let total = Number(localStorage.getItem('burn_total') || 0);
+    let days = Number(localStorage.getItem('burn_days') || 0);
+    let lastDate = localStorage.getItem('burn_last_date') || '';
+
+    function renderSticks() {
+      incenseZone.innerHTML = '';
+      const cls = mode === 1 ? ['one'] : ['left','mid','right'];
+      cls.forEach(c => {
+        const s = document.createElement('div');
+        s.className = `stick ${c}`;
+        incenseZone.appendChild(s);
+      });
+      locateFire();
+    }
+
+    function locateFire() {
+      const r = scene.getBoundingClientRect();
+      const zone = incenseZone.getBoundingClientRect();
+      fireDot.style.left = ((zone.left + zone.width / 2 - r.left) / r.width * 100) + '%';
+      fireDot.style.top = ((zone.top - r.top + 6) / r.height * 100) + '%';
+    }
+
+    function startBurn() {
+      if (burning) return;
+      burning = true;
+      modeSwitch.classList.add('disabled');
+      fireDot.classList.add('show');
+      smokeLayer.classList.add('show');
+      smokeMask.classList.add('hidden');
+      [p1,p2,p3].forEach(p => p.classList.add('active'));
+
+      if (soundOn) console.log('播放轻禅音(示意)');
+      console.log('播放钟声(示意)');
+
+      scene.querySelectorAll('.stick').forEach(s => s.classList.add('burn-end'));
+
+      setTimeout(endBurn, 10000);
+    }
+
+    function endBurn() {
+      burning = false;
+      modeSwitch.classList.remove('disabled');
+      fireDot.classList.remove('show');
+      smokeLayer.classList.remove('show');
+      [p1,p2,p3].forEach(p => p.classList.remove('active'));
+      smokeMask.classList.remove('hidden');
+
+      total += 1;
+      const today = new Date().toLocaleDateString();
+      if (lastDate !== today) {
+        days += 1;
+        lastDate = today;
+        localStorage.setItem('burn_last_date', lastDate);
+      }
+      localStorage.setItem('burn_total', String(total));
+      localStorage.setItem('burn_days', String(days));
+
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1800);
+      renderSticks();
+    }
+
+    modeSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('.mode-item');
+      if (!btn || burning) return;
+      mode = Number(btn.dataset.count);
+      [...modeSwitch.querySelectorAll('.mode-item')].forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      renderSticks();
+    });
+
+    incenseZone.addEventListener('click', startBurn);
+    window.addEventListener('resize', locateFire);
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    function syncRecord() {
+      dayNum.textContent = String(days);
+      totalNum.textContent = String(total);
+    }
+    recordBtn.addEventListener('click', () => { syncRecord(); recordPanel.classList.add('show'); });
+    recordBack.addEventListener('click', () => recordPanel.classList.remove('show'));
+
+    renderSticks();
+    syncRecord();
+  </script>
+</body>
+</html>

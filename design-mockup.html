@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>电子香 - 元宝造型设计稿</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { 
+      margin: 0; padding: 0; 
+      background-color: #0a0a0a; 
+      display: flex; justify-content: center; align-items: center; 
+      height: 100vh; font-family: -apple-system, sans-serif; 
+    }
+    
+    /* 模拟手机屏幕 */
+    .app-container { 
+      width: 375px; height: 812px; 
+      background: linear-gradient(180deg, #1a1613 0%, #2c251f 50%, #17130f 100%); 
+      border-radius: 40px; 
+      box-shadow: 0 0 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(255,255,255,0.05); 
+      position: relative; overflow: hidden; 
+      border: 10px solid #000; 
+    }
+    
+    /* 顶部按钮区 */
+    .header { display: flex; justify-content: space-between; padding: 50px 25px 20px; }
+    .btn { 
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(216,195,165,0.15); 
+      border-radius: 16px; padding: 12px 18px; color: #a89a88; font-size: 14px; 
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    
+    /* 财神/佛像占位区 */
+    .god-placeholder { 
+      position: absolute; top: 160px; left: 50%; transform: translateX(-50%); 
+      width: 180px; height: 220px; 
+      border: 2px dashed rgba(216,195,165,0.2); border-radius: 20px; 
+      display: flex; flex-direction: column; align-items: center; justify-content: center; 
+      color: rgba(216,195,165,0.4); font-size: 15px; text-align: center; line-height: 1.6;
+    }
+
+    /* 核心香炉区域 */
+    .incense-wrapper { 
+      position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); 
+      width: 300px; height: 350px; 
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end; 
+    }
+    
+    /* ==================================================
+       扇形展开的三支香 
+       ================================================== */
+    .sticks-fan { 
+      position: relative; width: 0; height: 220px; 
+      display: flex; justify-content: center; z-index: 10; margin-bottom: -15px; 
+    }
+    
+    /* 所有的香都从底部同一个原点旋转散开 */
+    .stick-container { 
+      position: absolute; bottom: 0; transform-origin: bottom center; 
+      height: 200px; display: flex; flex-direction: column; align-items: center; 
+    }
+    .stick-container.left { transform: rotate(-24deg); }
+    .stick-container.center { transform: rotate(0deg); }
+    .stick-container.right { transform: rotate(24deg); }
+    
+    /* 香头火光 */
+    .stick-head { 
+      width: 16px; height: 16px; 
+      background: radial-gradient(circle, #ffb380, #ff5e00, #b32d00); 
+      border-radius: 50%; 
+      box-shadow: 0 0 15px #ff5e00, 0 0 30px #ff3300; 
+      z-index: 2; margin-bottom: -3px; 
+    }
+    /* 香柱主体 (更粗，带立体圆柱反光) */
+    .stick-body { 
+      width: 10px; height: 100%; 
+      background: linear-gradient(90deg, #4a3b30 0%, #8b7662 30%, #a6917a 50%, #8b7662 70%, #4a3b30 100%); 
+      border-radius: 5px; box-shadow: 3px 0 8px rgba(0,0,0,0.6); 
+    }
+    
+    /* ==================================================
+       金属元宝香炉 (核心设计)
+       ================================================== */
+    .yuanbao-burner { 
+      position: relative; width: 300px; height: 130px; z-index: 20; 
+      filter: drop-shadow(0 25px 20px rgba(0,0,0,0.7)); 
+    }
+    
+    /* 炉底座 */
+    .yb-base { 
+      position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); 
+      width: 160px; height: 25px; 
+      background: linear-gradient(180deg, #523f22 0%, #2b1f0d 100%); 
+      border-radius: 50%; box-shadow: 0 5px 15px rgba(0,0,0,0.9); 
+    }
+    
+    /* 炉身 (中间大，两边翘的基底) */
+    .yb-body { 
+      position: absolute; bottom: 0; width: 100%; height: 110px; 
+      /* 高级青铜/黄铜渐变金属色 */
+      background: linear-gradient(170deg, #c49d56 0%, #ebd08d 20%, #c49d56 40%, #826127 70%, #3a280c 100%); 
+      border-radius: 50% 50% 25% 25% / 80% 80% 20% 20%; 
+      display: flex; justify-content: center; align-items: center; 
+      box-shadow: inset 0 -40px 50px rgba(0,0,0,0.8), inset 0 10px 25px rgba(255,245,200,0.4); 
+    }
+    
+    /* 左侧高高翘起的元宝角 */
+    .yb-body::before { 
+      content: ''; position: absolute; top: -20px; left: -8px; 
+      width: 70px; height: 85px; 
+      background: linear-gradient(140deg, #ebd08d 0%, #c49d56 40%, #826127 100%); 
+      border-radius: 50%; transform: rotate(-38deg); 
+      box-shadow: inset -12px -5px 20px rgba(0,0,0,0.4); 
+    }
+    
+    /* 右侧高高翘起的元宝角 */
+    .yb-body::after { 
+      content: ''; position: absolute; top: -20px; right: -8px; 
+      width: 70px; height: 85px; 
+      background: linear-gradient(220deg, #ebd08d 0%, #c49d56 40%, #826127 100%); 
+      border-radius: 50%; transform: rotate(38deg); 
+      box-shadow: inset 12px -5px 20px rgba(0,0,0,0.4); 
+    }
+    
+    /* 顶部的凹槽（表现出香插在碗里的感觉） */
+    .yb-concave-hole { 
+      position: absolute; top: -8px; left: 50%; transform: translateX(-50%); 
+      width: 180px; height: 35px; 
+      /* 径向渐变制造深坑感 */
+      background: radial-gradient(ellipse, rgba(0,0,0,0.9) 20%, rgba(30,20,5,0.7) 60%, transparent 100%); 
+      border-radius: 50%; z-index: 5; 
+      box-shadow: inset 0 5px 10px rgba(0,0,0,0.8);
+    }
+    
+    /* 正面的福字浮雕 */
+    .fu-text { 
+      position: relative; z-index: 10; font-size: 55px; font-weight: 900; 
+      color: #ffd700; transform: translateY(12px);
+      text-shadow: 
+        0 -1px 0 rgba(255,255,255,0.4), /* 顶部高光 */
+        0 3px 2px rgba(0,0,0,0.8),      /* 底部投影 */
+        0 0 25px rgba(255,215,0,0.3);   /* 整体发光 */
+    }
+    
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="header">
+      <div class="btn">🔊 禅音</div>
+      <div class="btn">📜 记录</div>
+    </div>
+    
+    <div class="god-placeholder">
+      <div style="font-size: 30px; margin-bottom: 10px;">👤</div>
+      此区域预留给你放<br>Q版财神或神仙图片
+    </div>
+    
+    <div class="incense-wrapper">
+      <!-- 扇形香 -->
+      <div class="sticks-fan">
+        <div class="stick-container left">
+          <div class="stick-head"></div><div class="stick-body"></div>
+        </div>
+        <div class="stick-container center">
+          <div class="stick-head"></div><div class="stick-body"></div>
+        </div>
+        <div class="stick-container right">
+          <div class="stick-head"></div><div class="stick-body"></div>
+        </div>
+      </div>
+      
+      <!-- 元宝香炉 -->
+      <div class="yuanbao-burner">
+        <div class="yb-base"></div>
+        <div class="yb-body">
+          <div class="yb-concave-hole"></div>
+          <div class="fu-text">福</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

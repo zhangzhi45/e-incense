@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>电子香</title>
+  <style>
+    :root {
+      --w: 968;
+      --h: 1470;
+      --stick-height: 41%;
+      --stick-base-top: 30.7%;
+      --stick-center-x: 50%;
+      --burn-duration: 32s;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #181818;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+
+    .scene {
+      position: relative;
+      width: min(100vw, calc(100vh * (var(--w) / var(--h))));
+      height: 100vh;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,.45);
+      isolation: isolate;
+    }
+
+    /* 严格还原：以export.png作为完整基底 */
+    .bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* 顶部按钮：按PRD添加 */
+    .top-bar {
+      position: absolute;
+      top: 26px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 40;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      background: rgba(0,0,0,.36);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: transform .15s;
+    }
+    .icon-btn:active { transform: scale(.92); }
+
+    .switch-wrap {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      border-radius: 999px;
+      padding: 4px;
+      background: rgba(0,0,0,.36);
+      border: 1px solid rgba(255,255,255,.18);
+    }
+    .switch-wrap.disabled { opacity: .55; pointer-events: none; }
+    .switch-item {
+      border: 0;
+      background: transparent;
+      color: rgba(255,255,255,.8);
+      border-radius: 999px;
+      padding: 7px 15px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .switch-item.active {
+      background: rgba(255,255,255,.22);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* 香支覆盖层 */
+    .sticks-zone {
+      position: absolute;
+      left: 50%;
+      top: var(--stick-base-top);
+      width: 22%;
+      height: var(--stick-height);
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: auto;
+    }
+
+    .stick {
+      position: absolute;
+      bottom: 0;
+      width: 9px;
+      border-radius: 6px 6px 0 0;
+      background:
+        linear-gradient(90deg, rgba(28,16,9,.95) 0%, rgba(68,41,21,.95) 24%, rgba(155,108,66,.92) 52%, rgba(74,46,24,.95) 78%, rgba(29,17,10,.95) 100%),
+        repeating-linear-gradient(180deg, rgba(255,255,255,.05) 0 8px, rgba(0,0,0,.06) 8px 16px);
+      background-blend-mode: normal, multiply;
+      box-shadow: inset 0 0 1px rgba(255,255,255,.32), 0 0 2px rgba(0,0,0,.55);
+      transform-origin: 50% 100%;
+      transition: height var(--burn-duration) linear;
+      pointer-events: none;
+    }
+    .stick::before {
+      content: '';
+      position: absolute;
+      top: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 9px;
+      border-radius: 50% 50% 38% 38%;
+      background: linear-gradient(180deg, #594432, #2f241a);
+      box-shadow: 0 1px 0 rgba(0,0,0,.35), inset 0 0 2px rgba(255,255,255,.1);
+    }
+    .stick.main { left: 50%; transform: translateX(-50%); height: 100%; }
+    .stick.angled {
+      left: var(--base-x);
+      transform: translateX(-50%) rotate(var(--rot));
+      height: 98%;
+    }
+    .stick.burning-down { height: 13%; }
+
+    .head-hit {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60px;
+      height: 42px;
+      cursor: pointer;
+      z-index: 31;
+      background: transparent;
+    }
+
+    .ember {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle,#fff 5%, #ffe55c 26%, #ff722e 70%, rgba(255,60,0,.15) 100%);
+      box-shadow: 0 0 9px rgba(255,95,30,.9), 0 0 21px rgba(255,158,53,.8);
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      animation: emberPulse 1.3s infinite alternate ease-in-out;
+      z-index: 32;
+      pointer-events: none;
+    }
+    .ember.show { opacity: 1; }
+
+    @keyframes emberPulse {
+      from { transform: translate(-50%, -50%) scale(.92); }
+      to { transform: translate(-50%, -50%) scale(1.12); }
+    }
+
+    /* 烟雾（写实底图上叠加动态） */
+    .smoke {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 26%;
+      height: 42%;
+      transform: translateX(-50%);
+      z-index: 22;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .6s;
+      -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1), rgba(0,0,0,.2), rgba(0,0,0,0));
+      mask-image: linear-gradient(to top, rgba(0,0,0,1), rgba(0,0,0,.2), rgba(0,0,0,0));
+    }
+    .smoke.on { opacity: 1; }
+
+    .wisp {
+      position: absolute;
+      bottom: 2%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(238,238,238,.55), rgba(255,255,255,0));
+      filter: blur(7px);
+      opacity: 0;
+      transform: translateX(-50%);
+    }
+    .smoke.on .wisp { animation: smokeUp 6s infinite cubic-bezier(.3,.02,.36,.98); }
+    .smoke.on .w2 { animation-delay: 1.3s; left: 47%; }
+    .smoke.on .w3 { animation-delay: 2.6s; left: 53%; }
+    .smoke.triple .wisp { left: 26%; }
+    .smoke.triple .w2 { left: 50%; }
+    .smoke.triple .w3 { left: 74%; }
+
+    @keyframes smokeUp {
+      0% { transform: translate(-50%,0) scale(.7); opacity: 0; }
+      20% { opacity: .7; }
+      55% { transform: translate(-70%, -155px) scale(2.4); opacity: .36; }
+      100% { transform: translate(-35%, -290px) scale(4.1); opacity: 0; }
+    }
+
+    .toast {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%,-50%);
+      padding: 10px 20px;
+      border-radius: 10px;
+      background: rgba(0,0,0,.66);
+      color: #fff;
+      font-size: 15px;
+      z-index: 60;
+      opacity: 0;
+      transition: opacity .25s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    /* 记录页 */
+    .record-page {
+      position: absolute;
+      inset: 0;
+      background: #1e1914;
+      color: #f6e7cf;
+      z-index: 80;
+      transform: translateX(100%);
+      transition: transform .28s;
+      padding: 44px 16px 20px;
+    }
+    .record-page.show { transform: translateX(0); }
+    .record-head { display: flex; align-items: center; margin-bottom: 24px; }
+    .back { width: 32px; font-size: 28px; cursor: pointer; }
+    .title { flex: 1; text-align: center; margin-right: 32px; font-weight: 600; }
+    .card {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      text-align: center;
+      padding: 28px 0;
+      margin-bottom: 14px;
+    }
+    .num { font-size: 46px; color: #ffd37f; font-weight: 700; }
+    .desc { font-size: 14px; opacity: .86; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="scene" id="scene">
+      <img src="./export.png" alt="电子香场景" class="bg" />
+
+      <div class="top-bar">
+        <button class="icon-btn" id="soundBtn" title="声音">🔇</button>
+        <button class="icon-btn" id="recordBtn" title="记录">📋</button>
+      </div>
+
+      <div class="switch-wrap" id="switchWrap">
+        <button class="switch-item active" data-count="1">1根香</button>
+        <button class="switch-item" data-count="3">3根香</button>
+      </div>
+
+      <div class="sticks-zone" id="sticksZone"></div>
+      <div class="smoke" id="smoke">
+        <div class="wisp"></div>
+        <div class="wisp w2"></div>
+        <div class="wisp w3"></div>
+      </div>
+
+      <div class="toast" id="toast">烧香完成</div>
+
+      <aside class="record-page" id="recordPage">
+        <div class="record-head">
+          <div class="back" id="backBtn">‹</div>
+          <div class="title">我的记录</div>
+        </div>
+        <div class="card"><div class="num" id="daysNum">0</div><div class="desc">烧香天数(天)</div></div>
+        <div class="card"><div class="num" id="totalNum">0</div><div class="desc">总烧香次数(次)</div></div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const scene = document.getElementById('scene');
+    const sticksZone = document.getElementById('sticksZone');
+    const switchWrap = document.getElementById('switchWrap');
+    const smoke = document.getElementById('smoke');
+    const toast = document.getElementById('toast');
+
+    const soundBtn = document.getElementById('soundBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const backBtn = document.getElementById('backBtn');
+    const recordPage = document.getElementById('recordPage');
+    const daysNum = document.getElementById('daysNum');
+    const totalNum = document.getElementById('totalNum');
+
+    let mode = 1;
+    let burning = false;
+    let soundOn = false;
+
+    let total = Number(localStorage.getItem('incense_total') || 0);
+    let days = Number(localStorage.getItem('incense_days') || 0);
+    let lastDate = localStorage.getItem('incense_last_date') || '';
+
+    function renderSticks() {
+      sticksZone.innerHTML = '';
+      sticksZone.classList.toggle('triple', mode === 3);
+      smoke.classList.toggle('triple', mode === 3);
+
+      if (mode === 1) {
+        const s = document.createElement('div');
+        s.className = 'stick main';
+        sticksZone.appendChild(s);
+
+        const hit = document.createElement('div');
+        hit.className = 'head-hit';
+        hit.style.left = '50%';
+        hit.addEventListener('click', startBurn);
+        sticksZone.appendChild(hit);
+
+        const ember = document.createElement('div');
+        ember.className = 'ember';
+        ember.style.left = '50%';
+        ember.style.top = '-1px';
+        ember.id = 'ember-main';
+        sticksZone.appendChild(ember);
+      } else {
+        const layout = [
+          { type: 'left', base: '43.5%', tip: '31%', rot: '-12.5deg' },
+          { type: 'main', base: '50%', tip: '50%', rot: '0deg' },
+          { type: 'right', base: '56.5%', tip: '69%', rot: '12.5deg' }
+        ];
+
+        layout.forEach(({ type, base, tip, rot }) => {
+          const s = document.createElement('div');
+          s.className = type === 'main' ? 'stick main' : 'stick angled';
+          if (type !== 'main') {
+            s.style.setProperty('--base-x', base);
+            s.style.setProperty('--rot', rot);
+          }
+          sticksZone.appendChild(s);
+
+          const hit = document.createElement('div');
+          hit.className = 'head-hit';
+          hit.style.left = tip;
+          hit.style.top = '-22px';
+          hit.addEventListener('click', startBurn);
+          sticksZone.appendChild(hit);
+
+          const ember = document.createElement('div');
+          ember.className = 'ember';
+          ember.style.left = tip;
+          ember.style.top = '-3px';
+          sticksZone.appendChild(ember);
+        });
+      }
+    }
+
+    function toggleEmber(on) {
+      sticksZone.querySelectorAll('.ember').forEach(e => e.classList.toggle('show', on));
+    }
+
+    function startBurn() {
+      if (burning) return;
+      burning = true;
+      switchWrap.classList.add('disabled');
+
+      // 点燃反馈
+      toggleEmber(true);
+      smoke.classList.add('on');
+      sticksZone.querySelectorAll('.stick').forEach(s => s.classList.add('burning-down'));
+
+      // 钟声（始终）
+      console.log('DING: 钟声触发');
+      // 背景音（按开关）
+      if (soundOn) console.log('播放轻禅音');
+
+      setTimeout(endBurn, 32000);
+    }
+
+    function endBurn() {
+      burning = false;
+      switchWrap.classList.remove('disabled');
+      toggleEmber(false);
+      smoke.classList.remove('on');
+
+      total += 1;
+      const today = new Date().toLocaleDateString();
+      if (lastDate !== today) {
+        days += 1;
+        lastDate = today;
+        localStorage.setItem('incense_last_date', lastDate);
+      }
+      localStorage.setItem('incense_total', String(total));
+      localStorage.setItem('incense_days', String(days));
+
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1600);
+
+      // 重置香体
+      renderSticks();
+    }
+
+    switchWrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('.switch-item');
+      if (!btn || burning) return;
+      mode = Number(btn.dataset.count);
+      [...switchWrap.querySelectorAll('.switch-item')].forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSticks();
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    function syncRecord() {
+      daysNum.textContent = String(days);
+      totalNum.textContent = String(total);
+    }
+
+    recordBtn.addEventListener('click', () => {
+      syncRecord();
+      recordPage.classList.add('show');
+    });
+    backBtn.addEventListener('click', () => recordPage.classList.remove('show'));
+
+    renderSticks();
+    syncRecord();
+  </script>
+</body>
+</html>
